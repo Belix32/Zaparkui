@@ -1,95 +1,109 @@
-/* Theme Variables - Strict Minimal Style */
+/* Theme Variables - Modern Premium Style */
 :root {
   /* Light Theme (default) */
   --bg-primary: #ffffff;
-  --bg-secondary: #f8f9fa;
+  --bg-secondary: #f6f8fa;
   --bg-card: #ffffff;
-  --text-primary: #1a1a2e;
-  --text-secondary: #6b7280;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+  
   --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
   --accent-hover: #1d4ed8;
-  --border: #e5e7eb;
-  --success: #059669;
-  --error: #dc2626;
+  
+  --border: #e2e8f0;
+  --border-hover: #cbd5e1;
+  
+  --success: #10b981;
+  --success-soft: rgba(16, 185, 129, 0.1);
+  --error: #ef4444;
+  --error-soft: rgba(239, 68, 68, 0.1);
+  --warning: #f59e0b;
 
-  /* Ocean/Sea theme — Light */
-  --ocean-deep: #0c4a6e;
-  --ocean-mid: #0369a1;
-  --ocean-light: #0284c7;
-  --ocean-accent: #0ea5e9;
-  --ocean-gradient: linear-gradient(135deg, #0c4a6e 0%, #0369a1 30%, #0284c7 60%, #0ea5e9 100%);
-  --ocean-gradient-text: linear-gradient(135deg, #38bdf8, #0ea5e9);
+  /* Ocean/Sea theme — Modern Glass Style */
+  --ocean-deep: #0f172a;
+  --ocean-mid: #1e293b;
+  --ocean-light: #334155;
+  --ocean-accent: #3b82f6;
+  --ocean-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  --ocean-gradient-text: linear-gradient(135deg, #60a5fa, #3b82f6);
   --ocean-text: #ffffff;
-  --ocean-text-secondary: rgba(255, 255, 255, 0.85);
+  --ocean-text-secondary: rgba(255, 255, 255, 0.7);
   --ocean-btn-bg: #ffffff;
-  --ocean-btn-text: #0369a1;
-  --ocean-btn-hover-bg: #f0f9ff;
-  --ocean-card-bg: rgba(255, 255, 255, 0.15);
-  --ocean-step-bg: linear-gradient(135deg, #0ea5e9, #38bdf8);
-  --shadow-card-hover: 0 8px 24px rgba(0, 0, 0, 0.1);
+  --ocean-btn-text: #0f172a;
+  --ocean-btn-hover-bg: #f8fafc;
+  --ocean-card-bg: rgba(255, 255, 255, 0.05);
+  --ocean-step-bg: #3b82f6;
+
+  /* Shadows - Layered & Soft */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  --shadow-card-hover: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
 
   /* Typography */
   --font-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   /* Font sizes */
-  --font-size-h1: 48px;
-  --font-size-h2: 32px;
-  --font-size-h3: 20px;
-  --font-size-body: 16px;
-  --font-size-small: 14px;
-  --font-size-caption: 12px;
+  --font-size-h1: 3.5rem;
+  --font-size-h2: 2.25rem;
+  --font-size-h3: 1.5rem;
+  --font-size-body: 1rem;
+  --font-size-small: 0.875rem;
+  --font-size-caption: 0.75rem;
 
   /* Spacing */
-  --spacing-xs: 4px;
-  --spacing-sm: 8px;
-  --spacing-md: 16px;
-  --spacing-lg: 24px;
-  --spacing-xl: 32px;
-  --spacing-2xl: 48px;
-  --spacing-3xl: 64px;
+  --spacing-xs: 0.25rem;
+  --spacing-sm: 0.5rem;
+  --spacing-md: 1rem;
+  --spacing-lg: 1.5rem;
+  --spacing-xl: 2rem;
+  --spacing-2xl: 3rem;
+  --spacing-3xl: 4rem;
 
-  /* Border radius - minimal */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  /* Border radius - Large & Modern */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-full: 9999px;
 
   /* Transitions */
-  --transition-fast: 0.15s ease;
-  --transition-normal: 0.25s ease;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Container */
-  --container-max: 1200px;
-  --container-padding: 20px;
+  --container-max: 1280px;
+  --container-padding: 1.5rem;
 }
 
 /* Dark Theme */
 [data-theme="dark"] {
-  --bg-primary: #0f0f0f;
-  --bg-secondary: #1a1a1a;
-  --bg-card: #252525;
-  --text-primary: #f5f5f5;
-  --text-secondary: #9ca3af;
+  --bg-primary: #020617;
+  --bg-secondary: #0f172a;
+  --bg-card: #1e293b;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #64748b;
+  
   --accent: #3b82f6;
+  --accent-soft: rgba(59, 130, 246, 0.2);
   --accent-hover: #60a5fa;
-  --border: #374151;
-  --success: #10b981;
-  --error: #ef4444;
-
-  /* Ocean/Sea theme — Dark Midnight Ocean */
-  --ocean-deep: #051e34;
-  --ocean-mid: #0a3a5a;
-  --ocean-light: #0c5480;
-  --ocean-accent: #38bdf8;
-  --ocean-gradient: linear-gradient(135deg, #051e34 0%, #0a3a5a 30%, #0c5480 60%, #0e6ba0 100%);
-  --ocean-gradient-text: linear-gradient(135deg, #60a5fa, #38bdf8);
-  --ocean-text: rgba(255, 255, 255, 0.92);
-  --ocean-text-secondary: rgba(255, 255, 255, 0.7);
-  --ocean-btn-bg: rgba(255, 255, 255, 0.12);
-  --ocean-btn-text: #60a5fa;
-  --ocean-btn-hover-bg: rgba(255, 255, 255, 0.18);
-  --ocean-card-bg: rgba(255, 255, 255, 0.08);
-  --ocean-step-bg: linear-gradient(135deg, #2563eb, #3b82f6);
-  --shadow-card-hover: 0 8px 24px rgba(0, 0, 0, 0.4);
+  
+  --border: #1e293b;
+  --border-hover: #334155;
+  
+  --ocean-deep: #020617;
+  --ocean-mid: #0f172a;
+  --ocean-light: #1e293b;
+  --ocean-accent: #60a5fa;
+  --ocean-gradient: linear-gradient(135deg, #020617 0%, #0f172a 100%);
+  --ocean-btn-bg: rgba(255, 255, 255, 0.1);
+  --ocean-btn-text: #f8fafc;
+  --ocean-btn-hover-bg: rgba(255, 255, 255, 0.15);
+  --shadow-card-hover: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
 }
 
 /* Smooth theme transition */
@@ -97,14 +111,15 @@
   transition: background-color 0.3s ease, 
               color 0.2s ease, 
               border-color 0.2s ease,
-              box-shadow 0.2s ease;
+              box-shadow 0.2s ease,
+              transform 0.2s ease;
 }
 
 @media (max-width: 768px) {
   :root {
-    --font-size-h1: 36px;
-    --font-size-h2: 28px;
-    --font-size-h3: 18px;
-    --font-size-body: 15px;
+    --font-size-h1: 2.5rem;
+    --font-size-h2: 1.75rem;
+    --font-size-h3: 1.25rem;
+    --font-size-body: 0.9375rem;
   }
 }
