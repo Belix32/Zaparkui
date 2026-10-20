@@ -65,7 +65,8 @@ export function Header() {
               </>
             ) : (
               <div className={styles.desktopButtons}>
-                <Link to="/catalog"><Button variant="primary" size="small">Смотреть парковки</Button></Link>
+                <Link to="/login"><Button variant="secondary" size="small">Войти</Button></Link>
+                <Link to="/register"><Button variant="primary" size="small">Регистрация</Button></Link>
               </div>
             )}
           </div>
@@ -112,7 +113,10 @@ export function Header() {
                 </>
               )}
               {!user && (
-                <Link to="/catalog" className={styles.mobileNavLinkPrimary}>Смотреть парковки</Link>
+                <>
+                  <Link to="/login" className={styles.mobileNavLink}>Войти</Link>
+                  <Link to="/register" className={styles.mobileNavLinkPrimary}>Регистрация</Link>
+                </>
               )}
             </nav>
           </div>

@@ -36,10 +36,11 @@ export function Footer() {
           </div>
 
           <div className={styles.column}>
-            <h4>Для собственников</h4>
+            <h4>Аккаунт</h4>
             <ul>
-              <li><Link to="/how-it-works">Как это работает</Link></li>
-              <li><Link to="/support">Поддержка</Link></li>
+              <li><Link to="/login">Войти</Link></li>
+              <li><Link to="/register">Регистрация</Link></li>
+              <li><Link to="/dashboard">Личный кабинет</Link></li>
             </ul>
           </div>
         </div>
