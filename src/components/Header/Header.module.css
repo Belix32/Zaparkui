@@ -4,14 +4,27 @@
   left: 0;
   right: 0;
   z-index: 1000;
-  padding: var(--spacing-md) 0;
-  transition: background var(--transition-normal), border-color var(--transition-normal);
+  padding: 1rem 0;
+  transition: all var(--transition-normal);
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid transparent;
 }
 
+[data-theme="dark"] .header {
+  background: rgba(2, 6, 23, 0.8);
+}
+
 .header.scrolled {
-  background: var(--bg-primary);
-  border-bottom-color: var(--border);
+  padding: 0.75rem 0;
+  background: rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme="dark"] .header.scrolled {
+  background: rgba(2, 6, 23, 0.95);
 }
 
 .headerInner {
@@ -22,20 +35,25 @@
 }
 
 .logo {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 1.35rem;
+  font-weight: 800;
   color: var(--text-primary);
   text-decoration: none;
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .logoIcon {
   width: 32px;
   height: 32px;
   color: var(--accent);
+  transition: transform var(--transition-fast);
+}
+
+.logo:hover .logoIcon {
+  transform: rotate(-10deg) scale(1.05);
 }
 
 .logo span {
@@ -56,6 +74,8 @@
   font-size: var(--font-size-body);
   font-weight: 500;
   transition: color var(--transition-fast);
+  position: relative;
+  padding: 0.25rem 0;
 }
 
 .navLink:hover {
@@ -66,6 +86,7 @@
   display: flex;
   align-items: center;
   color: var(--accent);
+  font-weight: 600;
 }
 
 .actions {
@@ -75,44 +96,66 @@
 }
 
 .themeToggle {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-md);
-  background: transparent;
+  background: var(--bg-secondary);
   border: 1px solid var(--border);
   cursor: pointer;
   font-size: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: border-color var(--transition-fast);
+  transition: all var(--transition-fast);
+  color: var(--text-secondary);
 }
 
 .themeToggle:hover {
   border-color: var(--accent);
+  color: var(--accent);
+  background: var(--bg-card);
+  transform: translateY(-1px);
 }
 
 .favoritesLink {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
   color: var(--text-secondary);
+  transition: all var(--transition-fast);
+}
+
+.favoritesLink:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--bg-card);
+  transform: translateY(-1px);
 }
 
 .favoritesBadge {
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: -4px;
+  right: -4px;
   background: var(--error);
   color: white;
   font-size: 11px;
+  font-weight: 700;
   width: 18px;
   height: 18px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 2px solid var(--bg-card);
 }
 
-/* Desktop buttons - hidden on mobile */
+/* Desktop buttons */
 .desktopButtons {
   display: flex;
   align-items: center;
@@ -122,19 +165,20 @@
 /* Mobile menu button */
 .mobileMenuBtn {
   display: none;
-  width: 44px;
-  height: 44px;
-  border: none;
-  background: transparent;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
   color: var(--text-primary);
   cursor: pointer;
   border-radius: var(--radius-md);
   align-items: center;
   justify-content: center;
+  transition: all var(--transition-fast);
 }
 
 .mobileMenuBtn:active {
-  background: var(--bg-secondary);
+  background: var(--bg-card);
 }
 
 /* Mobile menu */
@@ -143,13 +187,13 @@
   padding-top: var(--spacing-md);
   border-top: 1px solid var(--border);
   margin-top: var(--spacing-md);
-  animation: slideDown 0.2s ease-out;
+  animation: slideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes slideDown {
   from {
     opacity: 0;
-    transform: translateY(-10px);
+    transform: translateY(-8px);
   }
   to {
     opacity: 1;
@@ -164,7 +208,7 @@
 }
 
 .mobileNavLink {
-  padding: var(--spacing-md);
+  padding: 0.75rem 1rem;
   color: var(--text-primary);
   text-decoration: none;
   font-size: var(--font-size-body);
@@ -175,14 +219,15 @@
   text-align: left;
   cursor: pointer;
   width: 100%;
+  transition: background var(--transition-fast);
 }
 
-.mobileNavLink:active {
+.mobileNavLink:hover, .mobileNavLink:active {
   background: var(--bg-secondary);
 }
 
 .mobileNavLinkPrimary {
-  padding: var(--spacing-md);
+  padding: 0.75rem 1rem;
   color: white;
   text-decoration: none;
   font-size: var(--font-size-body);
@@ -191,24 +236,17 @@
   background: var(--accent);
   text-align: center;
   margin-top: var(--spacing-sm);
+  box-shadow: var(--shadow-sm);
 }
 
 .mobileNavLinkActive {
   color: var(--accent);
   background: var(--bg-secondary);
+  font-weight: 600;
 }
 
-/* Mobile styles */
 @media (max-width: 768px) {
-  .headerInner {
-    flex-wrap: wrap;
-  }
-  
-  .nav {
-    display: none;
-  }
-  
-  .desktopButtons {
+  .nav, .desktopButtons {
     display: none;
   }
   
@@ -218,64 +256,5 @@
   
   .mobileMenu {
     display: block;
-  }
-  
-  .logo {
-    font-size: 18px;
-  }
-  
-  .logoIcon {
-    width: 28px;
-    height: 28px;
-  }
-  
-  .actions {
-    gap: var(--spacing-sm);
-  }
-  
-  .themeToggle {
-    width: 40px;
-    height: 40px;
-  }
-}
-
-/* Extra small mobile styles */
-@media (max-width: 480px) {
-  .logo {
-    font-size: 14px;
-  }
-  
-  .logo span {
-    display: none;
-  }
-  
-  .logoIcon {
-    width: 28px;
-    height: 28px;
-  }
-  
-  .mobileMenu {
-    position: fixed;
-    top: 56px;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: var(--bg-primary);
-    z-index: 999;
-    padding: 16px;
-  }
-  
-  .mobileNavLink {
-    padding: 16px;
-    min-height: 48px;
-    font-size: 18px;
-    border-radius: 12px;
-  }
-  
-  .mobileMenuOverlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 998;
   }
 }
