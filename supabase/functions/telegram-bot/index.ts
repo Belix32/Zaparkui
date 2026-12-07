@@ -1,0 +1,165 @@
+// ====================================================================
+// ZAPARKUI — Telegram bot (Supabase Edge Function, webhook)
+// ====================================================================
+// Commands: /start, /parkings, /help  + inline button that opens the
+// Zaparkui web app as a Telegram Mini App (web_app).
+//
+// Secrets (set via Supabase Dashboard → Edge Functions → Secrets,
+// or `supabase secrets set`):
+//   TELEGRAM_BOT_TOKEN  — token from @BotFather (REQUIRED)
+//   ZAPARKUI_WEBAPP_URL — optional; defaults to https://zaparkui.vercel.app
+//
+// SUPABASE_URL and SUPABASE_ANON_KEY below are PUBLIC values (the anon
+// key is client-safe) and are hardcoded so the bot can list parkings.
+// ====================================================================
+
+const SUPABASE_URL = "https://pzshfcwyuezyfiuvsave.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB6c2hmY3d5dWV6eWZpdXZzYXZlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0OTQ1MDUsImV4cCI6MjA5NTA3MDUwNX0.jtFRg6ZOf1M1AgyLva5b57I_mhLJrOQ5m7u3thvW_yA";
+
+function webappUrl(): string {
+  return Deno.env.get("ZAPARKUI_WEBAPP_URL") || "https://zaparkui.vercel.app";
+}
+
+function tgApi(token: string, method: string, body: Record<string, unknown>): Promise<Response> {
+  return fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+async function sendMessage(
+  token: string,
+  chatId: number | string,
+  text: string,
+  replyMarkup?: Record<string, unknown>,
+): Promise<void> {
+  await tgApi(token, "sendMessage", {
+    chat_id: chatId,
+    text,
+    parse_mode: "HTML",
+    ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+  });
+}
+
+function webAppKeyboard() {
+  return {
+    inline_keyboard: [
+      [{ text: "🚗 Открыть Запаркуй", web_app: { url: webappUrl() } }],
+      [{ text: "🔎 Список парковок", callback_data: "parkings" }],
+      [{ text: "❓ Помощь", callback_data: "help" }],
+    ],
+  };
+}
+
+function helpText(): string {
+  return [
+    "🚗 <b>Запаркуй</b> — аренда и сдача парковочных мест",
+    "",
+    "Команды:",
+    "/start — главное меню",
+    "/parkings — список парковок",
+    "/help — справка",
+    "",
+    "Чтобы арендовать место, сдать своё или открыть личный кабинет — нажмите «Открыть Запаркуй» (мини-приложение).",
+  ].join("\n");
+}
+
+async function listParkings(): Promise<string> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/parkings?select=title,price,spots,metro,address&is_active=eq.true&order=price.desc&limit=5`,
+      {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        },
+      },
+    );
+    if (!res.ok) return "Не удалось загрузить парковки. Попробуйте позже.";
+    const data: Array<Record<string, unknown>> = await res.json();
+    if (!data || data.length === 0) return "Пока нет доступных парковок.";
+    const lines = data.map((p, i) => {
+      const title = String(p.title ?? "");
+      const price = Number(p.price ?? 0).toLocaleString("ru-RU");
+      const spots = Number(p.spots ?? 0);
+      const metro = p.metro ? `, ${p.metro}` : "";
+      return `${i + 1}. ${title} — <b>${price} ₽/мес</b> (${spots} мест)${metro}`;
+    });
+    return "🚙 <b>Доступные парковки</b>\n\n" + lines.join("\n");
+  } catch {
+    return "Не удалось загрузить парковки. Попробуйте позже.";
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
+  if (!token) {
+    return new Response(JSON.stringify({ error: "TELEGRAM_BOT_TOKEN not set" }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  // Health check / webhook verification
+  if (req.method === "GET") {
+    return new Response(JSON.stringify({ ok: true, name: "zaparkui-telegram-bot" }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  let update: Record<string, unknown>;
+  try {
+    update = await req.json();
+  } catch {
+    return new Response(JSON.stringify({ ok: false, error: "invalid json" }), { status: 400 });
+  }
+
+  const message = update.message as Record<string, any> | undefined;
+  const callback = update.callback_query as Record<string, any> | undefined;
+
+  // Determine chat id + incoming text
+  let chatId: number | undefined;
+  let text: string | undefined;
+
+  if (message?.chat?.id) {
+    chatId = message.chat.id;
+    text = message.text as string | undefined;
+  } else if (callback?.message?.chat?.id) {
+    chatId = callback.message.chat.id;
+    text = callback.data as string | undefined;
+    // Acknowledge callback to dismiss the loading spinner
+    if (callback.id) {
+      await tgApi(token, "answerCallbackQuery", { callback_query_id: callback.id });
+    }
+  }
+
+  if (!chatId) {
+    return new Response(JSON.stringify({ ok: true, ignored: true }));
+  }
+
+  const cmd = (text || "").toLowerCase().trim();
+
+  if (cmd === "/start" || cmd === "start") {
+    await sendMessage(
+      token,
+      chatId,
+      "👋 Привет! Это <b>Запаркуй</b> — сервис аренды и сдачи парковочных мест.\n\nАрендуйте место у собственника или сдавайте своё свободное машиноместо.",
+      webAppKeyboard(),
+    );
+  } else if (cmd === "/parkings" || cmd === "parkings") {
+    const txt = await listParkings();
+    await sendMessage(token, chatId, txt, webAppKeyboard());
+  } else if (cmd === "/help" || cmd === "help") {
+    await sendMessage(token, chatId, helpText(), webAppKeyboard());
+  } else {
+    await sendMessage(
+      token,
+      chatId,
+      "Не знаю такую команду 🤔\n\nНажмите «Открыть Запаркуй», чтобы арендовать или сдать место.",
+      webAppKeyboard(),
+    );
+  }
+
+  return new Response(JSON.stringify({ ok: true }));
+});
