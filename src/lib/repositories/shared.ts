@@ -116,12 +116,6 @@ export interface BookingInsert {
   end_time?: string;
 }
 
-export interface BookingUpdate {
-  status?: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'active';
-  payment_status?: 'pending' | 'paid' | 'refunded';
-  total_price?: number;
-}
-
 export interface ParkingFilters {
   search?: string;
   minPrice?: number;
@@ -150,20 +144,6 @@ export interface Review {
   // Relations (for admin queries)
   parking?: { title: string };
   user?: { name: string; email: string };
-}
-
-export interface ReviewInsert {
-  parking_id: string;
-  user_id: string;
-  rating: number;
-  comment: string;
-}
-
-export interface Favorite {
-  id: string;
-  user_id: string;
-  parking_id: string;
-  created_at: string;
 }
 
 // Supabase client singleton

@@ -1,4 +1,4 @@
-import { getSupabaseClient, isSupabaseConfigured, Booking, BookingInsert } from './shared';
+import { getSupabaseClient, Booking, BookingInsert } from './shared';
 
 export async function checkParkingAvailability(
   parkingId: string, 
@@ -85,22 +85,6 @@ export async function getUserBookings(userId: string): Promise<Booking[]> {
 
   if (error) {
     console.error('Error fetching user bookings:', error);
-    throw new Error(error.message);
-  }
-
-  return (data as Booking[]) || [];
-}
-
-export async function getParkingBookings(parkingId: string): Promise<Booking[]> {
-  const supabase = getSupabaseClient();
-  const { data, error } = await supabase
-    .from('bookings')
-    .select('*')
-    .eq('parking_id', parkingId)
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('Error fetching parking bookings:', error);
     throw new Error(error.message);
   }
 

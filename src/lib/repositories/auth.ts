@@ -1,20 +1,4 @@
-import { getSupabaseClient, isSupabaseConfigured, Profile } from './shared';
-
-export async function createUser(user: { email: string; name: string; phone?: string }): Promise<Profile> {
-  const supabase = getSupabaseClient();
-  const { data, error } = await supabase
-    .from('profiles')
-    .insert(user as any)
-    .select()
-    .single();
-
-  if (error) {
-    console.error('Error creating user:', error);
-    throw new Error(error.message);
-  }
-
-  return data as Profile;
-}
+import { getSupabaseClient, Profile } from './shared';
 
 export async function getUserById(id: string): Promise<Profile | null> {
   const supabase = getSupabaseClient();
@@ -29,25 +13,6 @@ export async function getUserById(id: string): Promise<Profile | null> {
       return null;
     }
     console.error('Error fetching user:', error);
-    throw new Error(error.message);
-  }
-
-  return data as Profile;
-}
-
-export async function getUserByEmail(email: string): Promise<Profile | null> {
-  const supabase = getSupabaseClient();
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('email', email.toLowerCase())
-    .single();
-
-  if (error) {
-    if (error.code === 'PGRST116') {
-      return null;
-    }
-    console.error('Error fetching user by email:', error);
     throw new Error(error.message);
   }
 

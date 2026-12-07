@@ -1,1 +1,1 @@
-export { ParkingMap, ParkingLocationMap } from './Map';
+export { ParkingMap } from './Map';

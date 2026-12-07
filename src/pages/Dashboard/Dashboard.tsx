@@ -1,17 +1,8 @@
 import { useState, useCallback } from 'react'; import { Navigate, Link } from 'react-router-dom'; import { Button, Input, Textarea } from '../../components'; import { useAuth } from '../../contexts/AuthContext'; import { uploadParkingImage } from '../../lib/repositories';
+import { sanitizeInput } from '../../lib/utils';
 import styles from './Dashboard.module.css';
 
 type Tab = 'parkings' | 'add' | 'history';
-
-// Security: Sanitize input
-function sanitizeInput(input: string): string {
-  return input
-    .replace(/[<>]/g, '')
-    .replace(/javascript:/gi, '')
-    .replace(/on\w+=/gi, '')
-    .trim()
-    .substring(0, 500);
-}
 
 // Security: Validate numeric values with bounds
 function validateNumber(value: string, min: number, max: number): { valid: boolean; value: number; error?: string } {

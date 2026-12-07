@@ -1,4 +1,4 @@
-import { getSupabaseClient, isSupabaseConfigured, Review, ReviewInsert } from './shared';
+import { getSupabaseClient, Review } from './shared';
 
 export async function getParkingReviews(parkingId: string): Promise<Review[]> {
   const supabase = getSupabaseClient();
@@ -14,22 +14,6 @@ export async function getParkingReviews(parkingId: string): Promise<Review[]> {
   }
 
   return (data as Review[]) || [];
-}
-
-export async function createReview(review: ReviewInsert): Promise<Review> {
-  const supabase = getSupabaseClient();
-  const { data, error } = await supabase
-    .from('reviews')
-    .insert(review as any)
-    .select()
-    .single();
-
-  if (error) {
-    console.error('Error creating review:', error);
-    throw new Error(error.message);
-  }
-
-  return data as Review;
 }
 
 export async function getAllReviewsAdmin(): Promise<Review[]> {

@@ -1,4 +1,4 @@
-import { Booking, Parking } from '../supabase';
+import { Booking, Parking } from '../repositories';
 
 /**
  * Email notification types

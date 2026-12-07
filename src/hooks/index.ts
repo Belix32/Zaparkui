@@ -1,4 +1,4 @@
-export { useGeolocation, calculateDistance, sortByDistance } from './useGeolocation';
+export { useGeolocation, sortByDistance } from './useGeolocation';
 export { useFavorites } from './useFavorites';
 export { useSearchHistory } from './useSearchHistory';
 export { useReviews } from './useReviews';
