@@ -285,6 +285,17 @@ function mapSupabaseUserToAppUser(supabaseUser: SupabaseUser): User {
   };
 }
 
+// Bound a promise so a hanging network request can never leave the app stuck
+// on a loading screen: rejects with a timeout error after `ms` milliseconds.
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error(`Timeout after ${ms}ms`)), ms),
+    ),
+  ]);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [myParkings, setMyParkings] = useState<ParkingItem[]>([]);
@@ -314,11 +325,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const tgInitData = tgWebApp?.initData;
         if (tgInitData) {
           tgWebApp?.ready?.();
-          const tgRes = await fetch(TELEGRAM_AUTH_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ initData: tgInitData }),
-          });
+          const tgRes = await withTimeout(
+            fetch(TELEGRAM_AUTH_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ initData: tgInitData }),
+            }),
+            8000,
+          );
           if (tgRes.ok) {
             const tgData = await tgRes.json();
             await supabaseClient.auth.setSession({
