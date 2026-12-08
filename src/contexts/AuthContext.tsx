@@ -480,9 +480,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               // Fallback: create user from session data even without profile
               setUser({
                 id: session.user.id,
-                name: session.user.email?.split('@')[0] || 'Пользователь',
+                name: (session.user.user_metadata as any)?.name || session.user.email?.split('@')[0] || 'Пользователь',
                 email: session.user.email || '',
-                phone: '',
+                phone: (session.user.user_metadata as any)?.phone || '',
                 role: normalizeRole(isAdminEmail(session.user.email || '') ? 'admin' : 'user'),
               });
             }
@@ -907,7 +907,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         access_token: data.access_token,
         refresh_token: data.refresh_token,
       });
-      // The onAuthStateChange listener fetches the profile and sets the user.
+      // Set the user synchronously so the Dashboard auth guard sees
+      // isAuthenticated=true BEFORE the navigation (otherwise it bounces
+      // back to /login).
+      const su = data.user?.id ? data.user : (await supabaseClient.auth.getSession()).data.session?.user;
+      if (su) {
+        const userObj: User = {
+          id: su.id,
+          name: (su.user_metadata as any)?.name || su.email?.split('@')[0] || 'Пользователь',
+          email: su.email || '',
+          phone: (su.user_metadata as any)?.phone || '',
+          role: normalizeRole(isAdminEmail(su.email) ? 'admin' : 'user'),
+        };
+        setUser(userObj);
+        saveUserSession(userObj);
+      }
       return { success: true };
     } catch {
       return { success: false, error: 'Ошибка сети. Проверьте подключение и попробуйте снова.' };
