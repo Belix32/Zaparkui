@@ -110,10 +110,10 @@ export function Login() {
     const state = params.get('state');
     if (!code || !state) return;
 
-    const savedState = sessionStorage.getItem('tg_oauth_state');
-    const verifier = sessionStorage.getItem('tg_oauth_verifier') || '';
-    sessionStorage.removeItem('tg_oauth_state');
-    sessionStorage.removeItem('tg_oauth_verifier');
+    const savedState = localStorage.getItem('tg_oauth_state');
+    const verifier = localStorage.getItem('tg_oauth_verifier') || '';
+    localStorage.removeItem('tg_oauth_state');
+    localStorage.removeItem('tg_oauth_verifier');
     window.history.replaceState(null, '', window.location.pathname);
 
     if (state !== savedState) {

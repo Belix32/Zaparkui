@@ -154,8 +154,8 @@ async function verifyIdToken(idToken: string): Promise<{ id: string; name: strin
 }
 
 // Exchange an OIDC authorization code for an id_token (client_secret_basic).
-async function exchangeCode(code: string, redirectUri: string, codeVerifier: string): Promise<string | null> {
-  if (!OIDC_CLIENT_SECRET) return null;
+async function exchangeCode(code: string, redirectUri: string, codeVerifier: string): Promise<{ id_token?: string; error?: string }> {
+  if (!OIDC_CLIENT_SECRET) return { error: "missing OIDC_CLIENT_SECRET" };
   const basic = btoa(`${OIDC_CLIENT_ID}:${OIDC_CLIENT_SECRET}`);
   const params = new URLSearchParams({
     grant_type: "authorization_code",
@@ -171,9 +171,16 @@ async function exchangeCode(code: string, redirectUri: string, codeVerifier: str
     },
     body: params.toString(),
   });
-  if (!res.ok) return null;
-  const data = await res.json();
-  return data.id_token || null;
+  const text = await res.text();
+  if (!res.ok) return { error: `token_${res.status}: ${text}` };
+  let data: Record<string, any>;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { error: `bad_json: ${text}` };
+  }
+  if (!data.id_token) return { error: `no_id_token: ${text}` };
+  return { id_token: data.id_token };
 }
 
 // Deterministic internal password (our own convention, never exposed).
@@ -278,11 +285,11 @@ Deno.serve(async (req: Request) => {
   } else if (typeof body.code === "string") {
     const redirectUri = typeof body.redirectUri === "string" ? body.redirectUri : "https://zaparkui.vercel.app/login";
     const codeVerifier = typeof body.codeVerifier === "string" ? body.codeVerifier : "";
-    const idToken = await exchangeCode(body.code, redirectUri, codeVerifier);
-    if (!idToken) {
-      return json({ error: "invalid Telegram authorization code" }, 401);
+    const ex = await exchangeCode(body.code, redirectUri, codeVerifier);
+    if (!ex.id_token) {
+      return json({ error: ex.error || "invalid Telegram authorization code" }, 401);
     }
-    const parsed = await verifyIdToken(idToken);
+    const parsed = await verifyIdToken(ex.id_token);
     if (!parsed) {
       return json({ error: "invalid Telegram id_token" }, 401);
     }

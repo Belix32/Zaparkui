@@ -33,8 +33,8 @@ export function TelegramLoginButton({
       );
       const challenge = base64Url(challengeBytes);
 
-      sessionStorage.setItem('tg_oauth_state', state);
-      sessionStorage.setItem('tg_oauth_verifier', verifier);
+      localStorage.setItem('tg_oauth_state', state);
+      localStorage.setItem('tg_oauth_verifier', verifier);
 
       const redirectUri = window.location.origin + '/login';
       const url =
