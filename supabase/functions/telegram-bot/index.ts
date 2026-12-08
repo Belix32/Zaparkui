@@ -4,26 +4,24 @@
 // Commands: /start, /parkings, /help  + inline button that opens the
 // Zaparkui web app as a Telegram Mini App (web_app).
 //
-// Secrets (set via Supabase Dashboard → Edge Functions → Secrets,
-// or `supabase secrets set`):
-//   TELEGRAM_BOT_TOKEN  — token from @BotFather (REQUIRED)
-//   ZAPARKUI_WEBAPP_URL — optional; defaults to https://zaparkui.vercel.app
-//
-// SUPABASE_URL and SUPABASE_ANON_KEY below are PUBLIC values (the anon
-// key is client-safe) and are hardcoded so the bot can list parkings.
+// Registration is explicit: /start greets and asks for the user's name
+// (ForceReply); only after the user sends their name is the account
+// created/linked. A returning (already linked) user is welcomed back.
 // ====================================================================
 
 const SUPABASE_URL = "https://pzshfcwyuezyfiuvsave.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB6c2hmY3d5dWV6eWZpdXZzYXZlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0OTQ1MDUsImV4cCI6MjA5NTA3MDUwNX0.jtFRg6ZOf1M1AgyLva5b57I_mhLJrOQ5m7u3thvW_yA";
-
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
+
+const NAME_PROMPT_MARKER = "зовут"; // marker present in the name-asking message
 
 function webappUrl(): string {
   return Deno.env.get("ZAPARKUI_WEBAPP_URL") || "https://zaparkui.vercel.app";
 }
 
-function tgApi(token: string, method: string, body: Record<string, unknown>): Promise<Response> {
-  return fetch(`https://api.telegram.org/bot${token}/${method}`, {
+function tgApi(method: string, body: Record<string, unknown>): Promise<Response> {
+  return fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -31,18 +29,19 @@ function tgApi(token: string, method: string, body: Record<string, unknown>): Pr
 }
 
 async function sendMessage(
-  token: string,
   chatId: number | string,
   text: string,
   replyMarkup?: Record<string, unknown>,
 ): Promise<void> {
-  await tgApi(token, "sendMessage", {
+  await tgApi("sendMessage", {
     chat_id: chatId,
     text,
     parse_mode: "HTML",
     ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
   });
 }
+
+const nameReplyMarkup = { force_reply: true, selective: true };
 
 function webAppKeyboard() {
   return {
@@ -102,8 +101,8 @@ async function hmacHex(keyBytes: ArrayBuffer | Uint8Array, data: string): Promis
   return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function deterministicPassword(botToken: string, telegramId: string): Promise<string> {
-  return hmacHex(new TextEncoder().encode(botToken), "tg:" + telegramId);
+async function deterministicPassword(telegramId: string): Promise<string> {
+  return hmacHex(new TextEncoder().encode(BOT_TOKEN), "tg:" + telegramId);
 }
 
 function syntheticEmail(telegramId: string): string {
@@ -137,25 +136,30 @@ async function createUser(email: string, password: string, name: string, telegra
   });
 }
 
-// Register (link) the Telegram user to a Supabase account.
-async function registerUser(botToken: string, telegramId: string, name: string): Promise<boolean> {
+async function isRegistered(telegramId: string): Promise<boolean> {
   const email = syntheticEmail(telegramId);
-  const password = await deterministicPassword(botToken, telegramId);
+  const password = await deterministicPassword(telegramId);
+  return signIn(email, password);
+}
+
+async function register(telegramId: string, name: string): Promise<boolean> {
+  const email = syntheticEmail(telegramId);
+  const password = await deterministicPassword(telegramId);
   if (await signIn(email, password)) return true;
   await createUser(email, password, name, telegramId);
   return signIn(email, password);
 }
 
+// ---- Webhook handler ----
+
 Deno.serve(async (req: Request) => {
-  const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
-  if (!token) {
+  if (!BOT_TOKEN) {
     return new Response(JSON.stringify({ error: "TELEGRAM_BOT_TOKEN not set" }), {
       status: 500,
       headers: { "Content-Type": "application/json" },
     });
   }
 
-  // Health check / webhook verification
   if (req.method === "GET") {
     return new Response(JSON.stringify({ ok: true, name: "zaparkui-telegram-bot" }), {
       headers: { "Content-Type": "application/json" },
@@ -173,7 +177,6 @@ Deno.serve(async (req: Request) => {
   const callback = update.callback_query as Record<string, any> | undefined;
   const from = (message?.from || callback?.from) as Record<string, any> | undefined;
 
-  // Determine chat id + incoming text
   let chatId: number | undefined;
   let text: string | undefined;
 
@@ -183,9 +186,8 @@ Deno.serve(async (req: Request) => {
   } else if (callback?.message?.chat?.id) {
     chatId = callback.message.chat.id;
     text = callback.data as string | undefined;
-    // Acknowledge callback to dismiss the loading spinner
     if (callback.id) {
-      await tgApi(token, "answerCallbackQuery", { callback_query_id: callback.id });
+      await tgApi("answerCallbackQuery", { callback_query_id: callback.id });
     }
   }
 
@@ -194,33 +196,45 @@ Deno.serve(async (req: Request) => {
   }
 
   const cmd = (text || "").toLowerCase().trim();
+  const telegramId = from?.id ? String(from.id) : "";
+  const isNameReply = !!(message?.reply_to_message?.text && message.reply_to_message.text.includes(NAME_PROMPT_MARKER));
 
   if (cmd === "/start" || cmd === "start") {
-    let registered = false;
-    if (from?.id) {
-      const name = from.first_name || from.username || "Пользователь";
-      registered = await registerUser(token, String(from.id), name);
+    if (telegramId && (await isRegistered(telegramId))) {
+      await sendMessage(
+        chatId,
+        "👋 С возвращением! Вы уже зарегистрированы в <b>Запаркуй</b>.\n\nНажмите «Открыть Запаркуй», чтобы войти в свой аккаунт.",
+        webAppKeyboard(),
+      );
+    } else {
+      await sendMessage(
+        chatId,
+        "👋 Привет! Добро пожаловать в <b>Запаркуй</b> — сервис аренды и сдачи парковочных мест.\n\nКак вас зовут?",
+        nameReplyMarkup,
+      );
     }
-    const intro = registered
-      ? "👋 Привет! Вы зарегистрированы в <b>Запаркуй</b>.\n\n"
-      : "👋 Привет! Это <b>Запаркуй</b> — сервис аренды и сдачи парковочных мест.\n\n";
-    await sendMessage(
-      token,
-      chatId,
-      intro + "Арендуйте место у собственника или сдавайте своё свободное машиноместо.\n\nНажмите «Открыть Запаркуй», чтобы войти в свой аккаунт.",
-      webAppKeyboard(),
-    );
+  } else if (isNameReply && text) {
+    const name = text.trim();
+    if (name.length < 2) {
+      await sendMessage(chatId, "Имя должно быть не менее 2 символов. Отправьте ещё раз:", nameReplyMarkup);
+    } else if (telegramId && (await register(telegramId, name))) {
+      await sendMessage(
+        chatId,
+        `✅ Спасибо, ${name}! Вы зарегистрированы в <b>Запаркуй</b>.\n\nНажмите «Открыть Запаркуй», чтобы войти в свой аккаунт.`,
+        webAppKeyboard(),
+      );
+    } else {
+      await sendMessage(chatId, "⚠️ Не удалось зарегистрировать. Попробуйте ещё раз позже.");
+    }
   } else if (cmd === "/parkings" || cmd === "parkings") {
-    const txt = await listParkings();
-    await sendMessage(token, chatId, txt, webAppKeyboard());
+    await sendMessage(chatId, await listParkings(), webAppKeyboard());
   } else if (cmd === "/help" || cmd === "help") {
-    await sendMessage(token, chatId, helpText(), webAppKeyboard());
+    await sendMessage(chatId, helpText(), webAppKeyboard());
   } else {
     await sendMessage(
-      token,
       chatId,
-      "Не знаю такую команду 🤔\n\nНажмите «Открыть Запаркуй», чтобы арендовать или сдать место.",
-      webAppKeyboard(),
+      "Для регистрации отправьте ваше имя, или используйте /parkings и /help.",
+      nameReplyMarkup,
     );
   }
 
