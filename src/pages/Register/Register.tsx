@@ -124,10 +124,10 @@ export function Register() {
     setLoading(false);
   };
 
-  const handleTelegramAuth = async (user: any) => {
+  const handleTelegramAuth = async (idToken: string) => {
     setError('');
     setLoading(true);
-    const result = await loginWithTelegram(user);
+    const result = await loginWithTelegram(idToken);
     if (result.success) {
       navigate('/dashboard');
     } else {

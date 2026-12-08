@@ -40,7 +40,7 @@ interface AuthContextType {
   hasAdminAccess: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string; role?: string }>;
   register: (name: string, email: string, phone: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  loginWithTelegram: (telegramUser: { id: number; first_name?: string; last_name?: string; username?: string; auth_date: number; hash: string }) => Promise<{ success: boolean; error?: string }>;
+  loginWithTelegram: (idToken: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   addParking: (parking: Omit<ParkingItem, 'id'>) => void;
   myParkings: ParkingItem[];
@@ -888,13 +888,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     throw new Error('Не удалось сохранить парковку');
   };
 
-  const loginWithTelegram = async (telegramUser: { id: number; first_name?: string; last_name?: string; username?: string; auth_date: number; hash: string }): Promise<{ success: boolean; error?: string }> => {
+  const loginWithTelegram = async (idToken: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      const res = await fetch(TELEGRAM_AUTH_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ authData: telegramUser }),
-      });
+      const res = await withTimeout(
+        fetch(TELEGRAM_AUTH_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken }),
+        }),
+        8000,
+      );
       if (!res.ok) {
         return { success: false, error: 'Ошибка входа через Telegram. Попробуйте снова.' };
       }

@@ -70,6 +70,88 @@ function parseInitData(initData: string): Record<string, string> {
   return fields;
 }
 
+// ---- OIDC id_token verification (Telegram Login library) ----
+
+const OIDC_CLIENT_ID = Deno.env.get("TELEGRAM_OIDC_CLIENT_ID") || "9030056637";
+
+function base64UrlDecodeBytes(str: string): Uint8Array {
+  let s = str.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function decodeB64Json(str: string): Record<string, any> {
+  return JSON.parse(new TextDecoder().decode(base64UrlDecodeBytes(str)));
+}
+
+async function importJwk(jwk: Record<string, any>, alg: string): Promise<CryptoKey> {
+  if (alg === "RS256") {
+    return crypto.subtle.importKey(
+      "jwk",
+      { kty: "RSA", n: jwk.n, e: jwk.e },
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+  }
+  // ES256
+  return crypto.subtle.importKey(
+    "jwk",
+    { kty: "EC", crv: jwk.crv || "P-256", x: jwk.x, y: jwk.y },
+    { name: "ECDSA", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+}
+
+// Verify an OIDC id_token from Telegram: signature (JWKS) + iss/aud/exp.
+async function verifyIdToken(idToken: string): Promise<{ id: string; name: string } | null> {
+  const parts = idToken.split(".");
+  if (parts.length !== 3) return null;
+  const [h, p, s] = parts;
+
+  let header: Record<string, any>;
+  let payload: Record<string, any>;
+  try {
+    header = decodeB64Json(h);
+    payload = decodeB64Json(p);
+  } catch {
+    return null;
+  }
+
+  const alg = header.alg;
+  if (alg !== "RS256" && alg !== "ES256") return null;
+
+  const now = Math.floor(Date.now() / 1000);
+  if (typeof payload.exp === "number" && now > payload.exp) return null;
+  const iss = String(payload.iss || "");
+  if (iss !== "oauth.telegram.org" && iss !== "https://oauth.telegram.org") return null;
+  const audList = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  if (!audList.some((a: unknown) => String(a) === OIDC_CLIENT_ID)) return null;
+
+  const jwksRes = await fetch("https://oauth.telegram.org/.well-known/jwks.json");
+  if (!jwksRes.ok) return null;
+  const jwks = await jwksRes.json();
+  const key = (jwks.keys as Record<string, any>[]).find((k) => k.kid === header.kid);
+  if (!key) return null;
+
+  const cryptoKey = await importJwk(key, alg);
+  const valid = await crypto.subtle.verify(
+    alg === "RS256" ? { name: "RSASSA-PKCS1-v1_5" } : { name: "ECDSA", hash: "SHA-256" },
+    cryptoKey,
+    base64UrlDecodeBytes(s),
+    new TextEncoder().encode(`${h}.${p}`),
+  );
+  if (!valid) return null;
+
+  const id = payload.id !== undefined ? String(payload.id) : String(payload.sub);
+  const name = payload.name || payload.preferred_username || "Пользователь";
+  return { id, name };
+}
+
 // Deterministic internal password (our own convention, never exposed).
 async function deterministicPassword(telegramId: string): Promise<string> {
   return hmacHex(new TextEncoder().encode(BOT_TOKEN), "tg:" + telegramId);
@@ -162,6 +244,13 @@ Deno.serve(async (req: Request) => {
     telegramId = String(user.id ?? "");
     name = (user.first_name as string) || (user.username as string) || "Пользователь";
     if (!telegramId) return json({ error: "missing telegram id" }, 401);
+  } else if (typeof body.idToken === "string") {
+    const parsed = await verifyIdToken(body.idToken);
+    if (!parsed) {
+      return json({ error: "invalid Telegram id_token" }, 401);
+    }
+    telegramId = parsed.id;
+    name = parsed.name;
   } else if (body.authData && typeof body.authData === "object") {
     const fields = body.authData as Record<string, string>;
     if (!(await verifyAuthData(fields))) {
@@ -170,7 +259,7 @@ Deno.serve(async (req: Request) => {
     telegramId = String(fields.id);
     name = fields.first_name || "Пользователь";
   } else {
-    return json({ error: "missing initData or authData" }, 400);
+    return json({ error: "missing initData, idToken or authData" }, 400);
   }
 
   try {
