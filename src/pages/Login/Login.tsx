@@ -103,17 +103,35 @@ export function Login() {
     setLoading(false);
   };
 
-  const handleTelegramAuth = async (idToken: string) => {
-    setError('');
-    setLoading(true);
-    const result = await loginWithTelegram(idToken);
-    if (result.success) {
-      navigate('/dashboard');
-    } else {
-      setError(result.error || 'Ошибка входа через Telegram');
+  // OIDC code-flow return: Telegram redirects here with ?code=...&state=...
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    const state = params.get('state');
+    if (!code || !state) return;
+
+    const savedState = sessionStorage.getItem('tg_oauth_state');
+    const verifier = sessionStorage.getItem('tg_oauth_verifier') || '';
+    sessionStorage.removeItem('tg_oauth_state');
+    sessionStorage.removeItem('tg_oauth_verifier');
+    window.history.replaceState(null, '', window.location.pathname);
+
+    if (state !== savedState) {
+      setError('Ошибка проверки безопасности. Попробуйте снова.');
+      return;
     }
-    setLoading(false);
-  };
+
+    setLoading(true);
+    loginWithTelegram(code, verifier, window.location.origin + '/login').then((result) => {
+      setLoading(false);
+      if (result.success) {
+        navigate('/dashboard');
+      } else {
+        setError(result.error || 'Ошибка входа через Telegram');
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Security: Debounced input handler
   const handleEmailChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -189,7 +207,7 @@ export function Login() {
 
         <div className={styles.divider}>или</div>
 
-        <TelegramLoginButton onAuth={handleTelegramAuth} />
+        <TelegramLoginButton />
 
         <p className={styles.footer}>
           Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>

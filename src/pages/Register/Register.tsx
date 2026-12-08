@@ -48,7 +48,7 @@ export function Register() {
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [loading, setLoading] = useState(false);
-  const { register, loginWithTelegram, isLoading: authLoading, isAuthenticated } = useAuth();
+  const { register, isLoading: authLoading, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   // Redirect if already authenticated
@@ -120,18 +120,6 @@ export function Register() {
         timestamp: Date.now(),
       });
       setError(result.error || 'Ошибка регистрации. Попробуйте снова.');
-    }
-    setLoading(false);
-  };
-
-  const handleTelegramAuth = async (idToken: string) => {
-    setError('');
-    setLoading(true);
-    const result = await loginWithTelegram(idToken);
-    if (result.success) {
-      navigate('/dashboard');
-    } else {
-      setError(result.error || 'Ошибка входа через Telegram');
     }
     setLoading(false);
   };
@@ -245,7 +233,7 @@ export function Register() {
 
         <div className={styles.divider}>или</div>
 
-        <TelegramLoginButton onAuth={handleTelegramAuth} />
+        <TelegramLoginButton />
 
         <p className={styles.footer}>
           Уже есть аккаунт? <Link to="/login">Войти</Link>

@@ -73,6 +73,7 @@ function parseInitData(initData: string): Record<string, string> {
 // ---- OIDC id_token verification (Telegram Login library) ----
 
 const OIDC_CLIENT_ID = Deno.env.get("TELEGRAM_OIDC_CLIENT_ID") || "9030056637";
+const OIDC_CLIENT_SECRET = Deno.env.get("TELEGRAM_OIDC_CLIENT_SECRET") || "";
 
 function base64UrlDecodeBytes(str: string): Uint8Array {
   let s = str.replace(/-/g, "+").replace(/_/g, "/");
@@ -150,6 +151,29 @@ async function verifyIdToken(idToken: string): Promise<{ id: string; name: strin
   const id = payload.id !== undefined ? String(payload.id) : String(payload.sub);
   const name = payload.name || payload.preferred_username || "Пользователь";
   return { id, name };
+}
+
+// Exchange an OIDC authorization code for an id_token (client_secret_basic).
+async function exchangeCode(code: string, redirectUri: string, codeVerifier: string): Promise<string | null> {
+  if (!OIDC_CLIENT_SECRET) return null;
+  const basic = btoa(`${OIDC_CLIENT_ID}:${OIDC_CLIENT_SECRET}`);
+  const params = new URLSearchParams({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: redirectUri,
+  });
+  if (codeVerifier) params.set("code_verifier", codeVerifier);
+  const res = await fetch("https://oauth.telegram.org/token", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Authorization: `Basic ${basic}`,
+    },
+    body: params.toString(),
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data.id_token || null;
 }
 
 // Deterministic internal password (our own convention, never exposed).
@@ -251,6 +275,19 @@ Deno.serve(async (req: Request) => {
     }
     telegramId = parsed.id;
     name = parsed.name;
+  } else if (typeof body.code === "string") {
+    const redirectUri = typeof body.redirectUri === "string" ? body.redirectUri : "https://zaparkui.vercel.app/login";
+    const codeVerifier = typeof body.codeVerifier === "string" ? body.codeVerifier : "";
+    const idToken = await exchangeCode(body.code, redirectUri, codeVerifier);
+    if (!idToken) {
+      return json({ error: "invalid Telegram authorization code" }, 401);
+    }
+    const parsed = await verifyIdToken(idToken);
+    if (!parsed) {
+      return json({ error: "invalid Telegram id_token" }, 401);
+    }
+    telegramId = parsed.id;
+    name = parsed.name;
   } else if (body.authData && typeof body.authData === "object") {
     const fields = body.authData as Record<string, string>;
     if (!(await verifyAuthData(fields))) {
@@ -259,7 +296,7 @@ Deno.serve(async (req: Request) => {
     telegramId = String(fields.id);
     name = fields.first_name || "Пользователь";
   } else {
-    return json({ error: "missing initData, idToken or authData" }, 400);
+    return json({ error: "missing initData, idToken, code or authData" }, 400);
   }
 
   try {

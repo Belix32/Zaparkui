@@ -40,7 +40,7 @@ interface AuthContextType {
   hasAdminAccess: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string; role?: string }>;
   register: (name: string, email: string, phone: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  loginWithTelegram: (idToken: string) => Promise<{ success: boolean; error?: string }>;
+  loginWithTelegram: (code: string, codeVerifier: string, redirectUri: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   addParking: (parking: Omit<ParkingItem, 'id'>) => void;
   myParkings: ParkingItem[];
@@ -888,15 +888,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     throw new Error('Не удалось сохранить парковку');
   };
 
-  const loginWithTelegram = async (idToken: string): Promise<{ success: boolean; error?: string }> => {
+  const loginWithTelegram = async (code: string, codeVerifier: string, redirectUri: string): Promise<{ success: boolean; error?: string }> => {
     try {
       const res = await withTimeout(
         fetch(TELEGRAM_AUTH_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken }),
+          body: JSON.stringify({ code, codeVerifier, redirectUri }),
         }),
-        8000,
+        10000,
       );
       if (!res.ok) {
         return { success: false, error: 'Ошибка входа через Telegram. Попробуйте снова.' };
