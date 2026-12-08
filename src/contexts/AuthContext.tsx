@@ -18,6 +18,8 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { Profile as SupabaseUser } from '../lib/repositories';
 import { createParking as createParkingDb, geocodeAddress } from '../lib/repositories';
 
+const TELEGRAM_AUTH_URL = 'https://pzshfcwyuezyfiuvsave.supabase.co/functions/v1/telegram-auth';
+
 export interface User {
   id: string;
   name: string;
@@ -38,6 +40,7 @@ interface AuthContextType {
   hasAdminAccess: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string; role?: string }>;
   register: (name: string, email: string, phone: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  loginWithTelegram: (telegramUser: { id: number; first_name?: string; last_name?: string; username?: string; auth_date: number; hash: string }) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   addParking: (parking: Omit<ParkingItem, 'id'>) => void;
   myParkings: ParkingItem[];
@@ -845,6 +848,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     throw new Error('Не удалось сохранить парковку');
   };
 
+  const loginWithTelegram = async (telegramUser: { id: number; first_name?: string; last_name?: string; username?: string; auth_date: number; hash: string }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await fetch(TELEGRAM_AUTH_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ authData: telegramUser }),
+      });
+      if (!res.ok) {
+        return { success: false, error: 'Ошибка входа через Telegram. Попробуйте снова.' };
+      }
+      const data = await res.json();
+      const supabaseClient = getSupabaseClient();
+      await supabaseClient.auth.setSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
+      });
+      // The onAuthStateChange listener fetches the profile and sets the user.
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Ошибка сети. Проверьте подключение и попробуйте снова.' };
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -856,6 +882,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         hasAdminAccess: user?.role === 'admin' || user?.role === 'moderator',
         login,
         register,
+        loginWithTelegram,
         logout,
         addParking,
         myParkings,

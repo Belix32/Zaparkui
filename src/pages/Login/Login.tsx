@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Input } from '../../components';
 import { useAuth } from '../../contexts/AuthContext';
+import { TelegramLoginButton } from '../../components/TelegramLoginButton';
 import styles from '../Auth.module.css';
 
 // Security: Rate limiting utility (max 5 attempts per minute)
@@ -59,7 +60,7 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login, isLoading: authLoading, isAuthenticated } = useAuth();
+  const { login, loginWithTelegram, isLoading: authLoading, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   // Redirect if already authenticated
@@ -98,6 +99,18 @@ export function Login() {
     } else {
       recordFailedAttempt(sanitizedEmail);
       setError(result.error || 'Ошибка входа. Попробуйте снова.');
+    }
+    setLoading(false);
+  };
+
+  const handleTelegramAuth = async (user: any) => {
+    setError('');
+    setLoading(true);
+    const result = await loginWithTelegram(user);
+    if (result.success) {
+      navigate('/dashboard');
+    } else {
+      setError(result.error || 'Ошибка входа через Telegram');
     }
     setLoading(false);
   };
@@ -175,6 +188,8 @@ export function Login() {
         </form>
 
         <div className={styles.divider}>или</div>
+
+        <TelegramLoginButton onAuth={handleTelegramAuth} />
 
         <p className={styles.footer}>
           Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>

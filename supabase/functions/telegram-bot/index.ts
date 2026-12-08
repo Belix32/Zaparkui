@@ -16,6 +16,8 @@
 const SUPABASE_URL = "https://pzshfcwyuezyfiuvsave.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB6c2hmY3d5dWV6eWZpdXZzYXZlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0OTQ1MDUsImV4cCI6MjA5NTA3MDUwNX0.jtFRg6ZOf1M1AgyLva5b57I_mhLJrOQ5m7u3thvW_yA";
 
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+
 function webappUrl(): string {
   return Deno.env.get("ZAPARKUI_WEBAPP_URL") || "https://zaparkui.vercel.app";
 }
@@ -92,6 +94,58 @@ async function listParkings(): Promise<string> {
   }
 }
 
+// ---- Account linking (same identity as telegram-auth) ----
+
+async function hmacHex(keyBytes: ArrayBuffer | Uint8Array, data: string): Promise<string> {
+  const keyBuf = await crypto.subtle.importKey("raw", keyBytes as BufferSource, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", keyBuf, new TextEncoder().encode(data));
+  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function deterministicPassword(botToken: string, telegramId: string): Promise<string> {
+  return hmacHex(new TextEncoder().encode(botToken), "tg:" + telegramId);
+}
+
+function syntheticEmail(telegramId: string): string {
+  return `tg${telegramId}@zaparkyi.ru`;
+}
+
+async function signIn(email: string, password: string): Promise<boolean> {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+    body: JSON.stringify({ email, password }),
+  });
+  return res.ok;
+}
+
+async function createUser(email: string, password: string, name: string, telegramId: string): Promise<void> {
+  if (!SERVICE_KEY) return;
+  await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: SERVICE_KEY,
+      Authorization: `Bearer ${SERVICE_KEY}`,
+    },
+    body: JSON.stringify({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { name, telegram_id: telegramId, provider: "telegram" },
+    }),
+  });
+}
+
+// Register (link) the Telegram user to a Supabase account.
+async function registerUser(botToken: string, telegramId: string, name: string): Promise<boolean> {
+  const email = syntheticEmail(telegramId);
+  const password = await deterministicPassword(botToken, telegramId);
+  if (await signIn(email, password)) return true;
+  await createUser(email, password, name, telegramId);
+  return signIn(email, password);
+}
+
 Deno.serve(async (req: Request) => {
   const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
   if (!token) {
@@ -117,6 +171,7 @@ Deno.serve(async (req: Request) => {
 
   const message = update.message as Record<string, any> | undefined;
   const callback = update.callback_query as Record<string, any> | undefined;
+  const from = (message?.from || callback?.from) as Record<string, any> | undefined;
 
   // Determine chat id + incoming text
   let chatId: number | undefined;
@@ -141,10 +196,18 @@ Deno.serve(async (req: Request) => {
   const cmd = (text || "").toLowerCase().trim();
 
   if (cmd === "/start" || cmd === "start") {
+    let registered = false;
+    if (from?.id) {
+      const name = from.first_name || from.username || "Пользователь";
+      registered = await registerUser(token, String(from.id), name);
+    }
+    const intro = registered
+      ? "👋 Привет! Вы зарегистрированы в <b>Запаркуй</b>.\n\n"
+      : "👋 Привет! Это <b>Запаркуй</b> — сервис аренды и сдачи парковочных мест.\n\n";
     await sendMessage(
       token,
       chatId,
-      "👋 Привет! Это <b>Запаркуй</b> — сервис аренды и сдачи парковочных мест.\n\nАрендуйте место у собственника или сдавайте своё свободное машиноместо.",
+      intro + "Арендуйте место у собственника или сдавайте своё свободное машиноместо.\n\nНажмите «Открыть Запаркуй», чтобы войти в свой аккаунт.",
       webAppKeyboard(),
     );
   } else if (cmd === "/parkings" || cmd === "parkings") {
