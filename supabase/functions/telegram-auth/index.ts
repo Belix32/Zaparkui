@@ -1,8 +1,12 @@
 // ====================================================================
 // ZAPARKUI — telegram-auth Edge Function
 // ====================================================================
-// Verifies Telegram Login (widget authData or Mini App initData) via
-// HMAC-SHA256 and returns a real Supabase session for the linked user.
+// Verifies Telegram identity and returns a real Supabase session for the
+// linked user. Two paths:
+//   1. Login Widget  (authData):  secret = SHA256(bot_token)
+//   2. Mini App initData:         secret = HMAC(key="WebAppData", msg=bot_token)
+// The same linked account is used by the bot (/start) and the website,
+// so they are one identity.
 // ====================================================================
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
@@ -24,32 +28,45 @@ async function sha256Bytes(data: string): Promise<ArrayBuffer> {
   return crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
 }
 
-async function hmacHex(keyBytes: ArrayBuffer | Uint8Array, data: string): Promise<string> {
-  const keyBuf = await crypto.subtle.importKey("raw", keyBytes as BufferSource, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", keyBuf, new TextEncoder().encode(data));
-  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+async function hmacBytes(key: ArrayBuffer | Uint8Array, data: string): Promise<Uint8Array> {
+  const keyBuf = await crypto.subtle.importKey("raw", key as BufferSource, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", keyBuf, new TextEncoder().encode(data)));
 }
 
-// Telegram auth: secret_key = SHA256(bot_token) as RAW bytes.
+async function hmacHex(key: ArrayBuffer | Uint8Array, data: string): Promise<string> {
+  return Array.from(await hmacBytes(key, data)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function dataCheckString(fields: Record<string, string>): string {
+  return Object.keys(fields)
+    .filter((k) => fields[k] !== undefined && fields[k] !== "")
+    .sort()
+    .map((k) => `${k}=${fields[k]}`)
+    .join("\n");
+}
+
+// Login Widget: secret_key = SHA256(bot_token)
 async function verifyAuthData(fields: Record<string, string>): Promise<boolean> {
   const { hash, ...rest } = fields;
   if (!hash || !rest.id) return false;
-  const dataCheckString = Object.keys(rest)
-    .filter((k) => rest[k] !== undefined && rest[k] !== "")
-    .sort()
-    .map((k) => `${k}=${rest[k]}`)
-    .join("\n");
   const secret = await sha256Bytes(BOT_TOKEN);
-  const computed = await hmacHex(secret, dataCheckString);
+  const computed = await hmacHex(secret, dataCheckString(rest));
+  return computed === hash;
+}
+
+// Mini App initData: secret_key = HMAC(key="WebAppData", message=bot_token)
+async function verifyInitData(fields: Record<string, string>): Promise<boolean> {
+  const { hash, ...rest } = fields;
+  if (!hash) return false;
+  const secret = await hmacBytes(new TextEncoder().encode("WebAppData"), BOT_TOKEN);
+  const computed = await hmacHex(secret, dataCheckString(rest));
   return computed === hash;
 }
 
 function parseInitData(initData: string): Record<string, string> {
+  const params = new URLSearchParams(initData);
   const fields: Record<string, string> = {};
-  for (const pair of initData.split("&")) {
-    const i = pair.indexOf("=");
-    if (i > 0) fields[pair.slice(0, i)] = decodeURIComponent(pair.slice(i + 1));
-  }
+  for (const [k, v] of params.entries()) fields[k] = v;
   return fields;
 }
 
@@ -126,30 +143,35 @@ Deno.serve(async (req: Request) => {
     return json({ error: "invalid JSON" }, 400);
   }
 
-  let fields: Record<string, string>;
+  let telegramId: string;
+  let name: string;
+
   if (typeof body.initData === "string") {
-    fields = parseInitData(body.initData);
-    const userRaw = fields.user;
-    if (userRaw) {
+    const fields = parseInitData(body.initData);
+    if (!(await verifyInitData(fields))) {
+      return json({ error: "invalid Telegram signature" }, 401);
+    }
+    let user: Record<string, unknown> = {};
+    if (fields.user) {
       try {
-        const u = JSON.parse(userRaw) as Record<string, unknown>;
-        Object.assign(fields, u);
+        user = JSON.parse(fields.user) as Record<string, unknown>;
       } catch {
-        /* ignore malformed user */
+        return json({ error: "invalid initData user" }, 401);
       }
     }
+    telegramId = String(user.id ?? "");
+    name = (user.first_name as string) || (user.username as string) || "Пользователь";
+    if (!telegramId) return json({ error: "missing telegram id" }, 401);
   } else if (body.authData && typeof body.authData === "object") {
-    fields = body.authData as Record<string, string>;
+    const fields = body.authData as Record<string, string>;
+    if (!(await verifyAuthData(fields))) {
+      return json({ error: "invalid Telegram signature" }, 401);
+    }
+    telegramId = String(fields.id);
+    name = fields.first_name || "Пользователь";
   } else {
     return json({ error: "missing initData or authData" }, 400);
   }
-
-  if (!(await verifyAuthData(fields))) {
-    return json({ error: "invalid Telegram signature" }, 401);
-  }
-
-  const telegramId = String(fields.id);
-  const name = fields.first_name || "Пользователь";
 
   try {
     const session = await findOrCreateSession(telegramId, name);

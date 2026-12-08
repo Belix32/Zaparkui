@@ -307,6 +307,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       
       console.log('Supabase configured - initializing auth');
       const supabaseClient = getSupabaseClient();
+
+      // Telegram Mini App auto-login (when opened inside Telegram)
+      try {
+        const tgWebApp = (window as any).Telegram?.WebApp;
+        const tgInitData = tgWebApp?.initData;
+        if (tgInitData) {
+          tgWebApp?.ready?.();
+          const tgRes = await fetch(TELEGRAM_AUTH_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData: tgInitData }),
+          });
+          if (tgRes.ok) {
+            const tgData = await tgRes.json();
+            await supabaseClient.auth.setSession({
+              access_token: tgData.access_token,
+              refresh_token: tgData.refresh_token,
+            });
+            // The onAuthStateChange listener fetches the profile and sets the user.
+            setIsLoading(false);
+            return;
+          }
+        }
+      } catch (tgErr) {
+        console.error('Telegram auto-login error:', tgErr);
+      }
       
       try {
         // Get session with timeout
